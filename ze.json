@@ -1,0 +1,25 @@
+{
+  "store_name": "Pi Station Store",
+  "repo": "Barcassonlemarin-design/catalogue",
+  "tag": "v1.2.6",
+  "games": [
+    { "id": "risk-pack", "type": "pack", "file": "risk-pack.zip", "entry": "Risk.-.1942.Redesigned.html", "title": "Pack Risk (1942, World War III, Word War)", "genre": "Stratégie", "size_mb": 160, "summary": "Compilation des trois jeux Risk en un seul pack." },
+    { "id": "candy-crush", "type": "single", "file": "Candy.Crush.Saga.html", "title": "Candy Crush Saga", "genre": "Puzzle", "size_mb": 48.1, "summary": "Alignez les bonbons pour vider le plateau." },
+    { "id": "chess-ai", "type": "single", "file": "Chess.AI.html", "title": "Chess AI", "genre": "Réflexion", "size_mb": 13.2, "summary": "Parties d'échecs contre l'ordinateur." },
+    { "id": "crossy-frog", "type": "single", "file": "Crossy.Frog.html", "title": "Crossy Frog", "genre": "Arcade", "size_mb": 8.1, "summary": "Traversez routes et obstacles sans vous faire écraser." },
+    { "id": "cuisine-pro", "type": "single", "file": "Cuisine.-.Pro.1.1.2.A.cooking.simulator.html", "title": "Cuisine Pro Simulator", "genre": "Simulation", "size_mb": 13.9, "summary": "Préparation rapide en cuisine." },
+    { "id": "double-dragon-2", "type": "single", "file": "Double.dragon.II.html", "title": "Double Dragon II", "genre": "Beat'em all", "size_mb": 0, "summary": "Vérifier le fichier (0,00 Mo sur la capture)." },
+    { "id": "double-dragon", "type": "single", "file": "Double.dragon.html", "title": "Double Dragon", "genre": "Beat'em all", "size_mb": 0, "summary": "Vérifier le fichier (0,00 Mo sur la capture)." },
+    { "id": "minecraft-v8", "type": "single", "file": "Minecraft.V8.html", "title": "Minecraft V8", "genre": "Bac à sable", "size_mb": 6.9, "summary": "Exploration et construction en HTML5." },
+    { "id": "mini-wars-3", "type": "single", "file": "Mini.Wars.3.-_.Jeux.de.Guerre.3.0.html", "title": "Mini Wars 3", "genre": "Stratégie", "size_mb": 38.5, "summary": "Escarmouches tactiques." },
+    { "id": "pac-man", "type": "single", "file": "PAC-MAN.html", "title": "PAC-MAN", "genre": "Arcade", "size_mb": 3.3, "summary": "Labyrinthe et fantômes." },
+    { "id": "pvz-v14", "type": "single", "file": "Plants.vs.Zombies.PVZ.V1.4.html", "title": "Plants vs. Zombies V1.4", "genre": "Tower defense", "size_mb": 32.1, "summary": "Défendez votre jardin." },
+    { "id": "punch-out", "type": "single", "file": "Punch-Out.-.The.Definitive.Project.v1.3.2.html", "title": "Punch-Out", "genre": "Sport", "size_mb": 27.1, "summary": "Boxe arcade." },
+    { "id": "retro-pong", "type": "single", "file": "RETRO.PONG.html", "title": "Retro Pong", "genre": "Arcade", "size_mb": 13.0, "summary": "Duel classique." },
+    { "id": "retro-rider-3d", "type": "single", "file": "Retro.Rider.3D.html", "title": "Retro Rider 3D", "genre": "Course", "size_mb": 20.1, "summary": "Conduite rétro en 3D." },
+    { "id": "snake", "type": "single", "file": "Snake.html", "title": "Snake", "genre": "Arcade", "size_mb": 2.7, "summary": "Le classique du serpent." },
+    { "id": "solitaire", "type": "single", "file": "Solitaire.mobile.friendly.html", "title": "Solitaire", "genre": "Cartes", "size_mb": 19.0, "summary": "Partie de cartes rapide." },
+    { "id": "mario-scratch", "type": "single", "file": "Super.Mario.Bros.for.Scratch.html", "title": "Super Mario Bros (Scratch)", "genre": "Plateforme", "size_mb": 32.9, "summary": "Plateforme inspirée de Mario." },
+    { "id": "tortues-ninja", "type": "single", "file": "Tortues.Ninja.html", "title": "Tortues Ninja", "genre": "Action", "size_mb": 0, "summary": "Vérifier le fichier (0,00 Mo sur la capture)." }
+  ]
+}

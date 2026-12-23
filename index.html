@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <title>Boutique Pi Station</title>
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 24px; background: #0c1830; color: #fff; }
+    .top { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; margin-top: 16px; }
+    .card { border: 1px solid #2b4c7e; border-radius: 10px; padding: 16px; background: #142341; }
+    .owned { color: #8be9a8; font-size: 13px; margin: 8px 0; }
+    button, a.dl { display: inline-block; padding: 8px 12px; border-radius: 6px; border: 0; cursor: pointer; text-decoration: none; font-size: 14px; }
+    a.dl { background: #0070d1; color: #fff; }
+    .open { background: #2e8b57; color: #fff; margin-right: 6px; }
+    .del { background: #9e2a2b; color: #fff; }
+  </style>
+</head>
+<body>
+  <div class="top">
+    <h1>Boutique Pi Station</h1>
+    <select id="lang">
+      <option value="fr">Français</option>
+      <option value="en">English</option>
+      <option value="es">Español</option>
+      <option value="ru">Русский</option>
+      <option value="ar">العربية</option>
+    </select>
+  </div>
+  <div id="grid" class="grid"></div>
+  <script>
+    const I18N = {
+      fr: { dl: "Télécharger", owned: "Inutile de vouloir le télécharger, vous le possédez déjà.", open: "Ouvrir", del: "Désinstaller" },
+      en: { dl: "Download", owned: "No need to download it, you already own it.", open: "Open", del: "Uninstall" },
+      es: { dl: "Descargar", owned: "No hace falta descargarlo, ya lo tienes.", open: "Abrir", del: "Desinstalar" },
+      ru: { dl: "Скачать", owned: "Не нужно скачивать, у вас уже есть.", open: "Открыть", del: "Удалить" },
+      ar: { dl: "تحميل", owned: "لا حاجة لتحميله، أنت تملكه بالفعل.", open: "فتح", del: "إزالة التثبيت" }
+    };
+    const KEY = "pstation_installed_v1";
+    const getInstalled = () => JSON.parse(localStorage.getItem(KEY) || "[]");
+    const setInstalled = (arr) => localStorage.setItem(KEY, JSON.stringify(arr));
+    let catalog = null;
+
+    function render() {
+      const lang = document.getElementById("lang").value;
+      const t = I18N[lang] || I18N.fr;
+      const installed = new Set(getInstalled());
+      const base = `https://github.com/${catalog.repo}/releases/download/${catalog.tag}/`;
+      document.getElementById("grid").innerHTML = catalog.games.map(g => {
+        const isOwned = installed.has(g.id);
+        const actions = isOwned
+          ? `<div class="owned">${t.owned}</div><button class="open" onclick="openGame('${g.id}')">${t.open}</button><button class="del" onclick="uninstallGame('${g.id}')">${t.del}</button>`
+          : `<a class="dl" href="${base}${g.file}" onclick="markInstalled('${g.id}')">${t.dl}</a>`;
+        return `<div class="card"><strong>${g.title}</strong><div>${g.genre} · ${g.size_mb} Mo</div><p>${g.summary}</p>${actions}</div>`;
+      }).join("");
+    }
+
+    window.markInstalled = (id) => { const s = new Set(getInstalled()); s.add(id); setInstalled([...s]); setTimeout(render, 200); };
+    window.uninstallGame = (id) => { setInstalled(getInstalled().filter(x => x !== id)); render(); };
+    window.openGame = (id) => { alert("Lancement local dans Pi Station : " + id); };
+
+    fetch("./store.json").then(r => r.json()).then(d => { catalog = d; render(); });
+    document.getElementById("lang").onchange = render;
+  </script>
+</body>
+</html>
