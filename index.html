@@ -1,0 +1,528 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <title>Boutique Pi Station</title>
+  <style>
+    :root { --bg: #071022; --panel: #10203d; --neon: #00d4ff; --text: #eef6ff; }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; font-family: system-ui, sans-serif;
+      background: radial-gradient(circle at 20% 10%, #122a56, var(--bg) 65%);
+      color: var(--text); padding: 20px 20px 76px; position: relative; overflow-x: hidden;
+    }
+    #xmb-canvas { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 0; }
+    .wrap { position: relative; z-index: 1; }
+
+    /* Écran d'attente obligatoire 30 s — version épurée */
+    #splash {
+      position: fixed; inset: 0; z-index: 50;
+      background: radial-gradient(circle at 50% 35%, #132c5c, #050b16 78%);
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      padding: 24px 20px 84px;
+    }
+    .splash-center {
+      width: min(680px, 94vw); text-align: center;
+      border: 1px solid #2e568f; border-radius: 16px;
+      background: rgba(10, 22, 46, .92); padding: 28px 24px;
+      box-shadow: 0 0 36px rgba(0, 212, 255, .2);
+    }
+    .countdown { font-size: 26px; font-weight: 700; color: var(--neon); font-variant-numeric: tabular-nums; margin-bottom: 10px; }
+    .bar-wrap { width: 100%; height: 8px; border-radius: 99px; background: #193059; overflow: hidden; margin-bottom: 20px; }
+    .bar { height: 100%; width: 0%; background: linear-gradient(90deg, #00d4ff, #5eead4); transition: width .25s linear; }
+    .big-logo {
+      width: 68px; height: 68px; border-radius: 16px; margin: 0 auto 12px;
+      display: grid; place-items: center; font-weight: 800; font-size: 24px; color: #fff;
+      box-shadow: 0 0 22px rgba(0, 212, 255, .35);
+    }
+    .hero-title { font-size: 24px; font-weight: 700; margin-bottom: 6px; }
+    .hero-desc { font-size: 14px; color: #cfe4ff; max-width: 520px; margin: 0 auto 18px; line-height: 1.45; }
+    .icon-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 12px; }
+    .icon-pill {
+      display: flex; align-items: center; gap: 7px; padding: 6px 10px;
+      border-radius: 99px; border: 1px solid #284b7d; background: rgba(16, 34, 68, .85);
+      font-size: 12px; color: #d8ecff; transition: transform .2s ease, border-color .2s ease;
+    }
+    .icon-pill.active { border-color: var(--neon); transform: scale(1.06); box-shadow: 0 0 12px rgba(0, 212, 255, .35); }
+    .mini-logo {
+      width: 24px; height: 24px; border-radius: 7px; display: grid; place-items: center;
+      font-weight: 700; font-size: 10px; color: #fff; flex-shrink: 0;
+    }
+    .bottom-ticker {
+      position: fixed; left: 0; right: 0; bottom: 0; z-index: 55;
+      background: rgba(6, 14, 30, .96); border-top: 1px solid #284c82;
+      padding: 12px 20px; text-align: center; font-size: 13px; color: #cfe4ff;
+    }
+    .bottom-ticker strong { color: #5eead4; margin-right: 6px; }
+
+    header { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+    .brand { font-size: 24px; font-weight: 700; text-shadow: 0 0 12px rgba(0,212,255,.4); }
+    .controls { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .tabs { display: flex; gap: 8px; flex-wrap: wrap; margin: 14px 0; }
+    .tab { padding: 8px 14px; border-radius: 8px; border: 1px solid #2b4c7e; background: rgba(16,32,61,.82); color: var(--text); cursor: pointer; }
+    .tab.active, .tab.nav-tab { border-color: var(--neon); box-shadow: 0 0 12px rgba(0,212,255,.45); }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; }
+    .card {
+      border: 1px solid #284775; border-radius: 10px; overflow: hidden;
+      background: rgba(16,32,61,.78); backdrop-filter: blur(5px);
+      display: flex; flex-direction: column; transition: transform .12s ease, border-color .12s ease;
+    }
+    .card.nav-focus { border-color: var(--neon); transform: translateY(-2px); box-shadow: 0 0 16px rgba(0,212,255,.35); }
+    .thumb { width: 100%; height: 110px; object-fit: cover; background: #0b1730; display: block; }
+    .body { padding: 12px; display: flex; flex-direction: column; gap: 6px; flex: 1; }
+    .meta { color: #9ec5ff; font-size: 12px; }
+    .status { font-size: 12px; color: #8be9a8; }
+    button, select { padding: 7px 11px; border-radius: 7px; border: 1px solid #2b4c7e; background: #14284d; color: #fff; cursor: pointer; font-size: 13px; }
+    .dl { background: #0070d1; border-color: #0070d1; margin-right: 6px; }
+    .ok { background: #2e8b57; border-color: #2e8b57; margin-right: 6px; }
+    .no { background: #8c2d38; border-color: #8c2d38; }
+    .hint { font-size: 12px; color: #9ec5ff; margin-top: 12px; }
+
+    /* Panneau Paramètres (installés / désinstaller / thèmes détectés) */
+    #settings-panel {
+      display: none; margin-top: 14px; border: 1px solid #2e568f; border-radius: 12px;
+      background: rgba(10, 22, 46, .92); padding: 16px;
+    }
+    #settings-panel.open { display: block; }
+    .settings-row {
+      display: flex; justify-content: space-between; align-items: center; gap: 10px;
+      padding: 8px 0; border-bottom: 1px solid rgba(46, 86, 143, .35); flex-wrap: wrap;
+    }
+    .settings-row:last-child { border-bottom: none; }
+  </style>
+</head>
+<body>
+  <canvas id="xmb-canvas"></canvas>
+  <audio id="bgm" src="./bgm.mp3" loop preload="auto"></audio>
+
+  <section id="splash" aria-live="polite">
+    <div class="splash-center">
+      <div id="cd" class="countdown">30s</div>
+      <div class="bar-wrap"><div id="splash-bar" class="bar"></div></div>
+      <div id="hero-box"></div>
+      <div id="icon-row" class="icon-row"></div>
+    </div>
+    <div class="bottom-ticker" id="bottom-ticker"></div>
+  </section>
+
+  <div class="wrap">
+    <header>
+      <div class="brand">Boutique Pi Station</div>
+      <div class="controls">
+        <button type="button" id="settings-btn">Paramètres</button>
+        <select id="theme-select" aria-label="Thème"></select>
+        <select id="lang" aria-label="Langue">
+          <option value="fr">Français</option>
+          <option value="en">English</option>
+          <option value="es">Español</option>
+          <option value="ru">Русский</option>
+          <option value="ar">العربية</option>
+        </select>
+      </div>
+    </header>
+
+    <div class="tabs" id="tabs" role="tablist"></div>
+    <div id="grid" class="grid" role="list"></div>
+
+    <section id="settings-panel" aria-label="Paramètres">
+      <h3 style="margin:0 0 10px;">Éléments installés &amp; thèmes détectés</h3>
+      <div id="installed-list"></div>
+      <div id="detected-themes" style="margin-top:12px;"></div>
+    </section>
+
+    <div class="hint">Clavier : Flèches pour naviguer · Entrée pour OK · Échap / Retour arrière pour revenir · 1-4 pour les onglets.</div>
+  </div>
+
+  <script>
+    const I18N = {
+      fr: {
+        games: "Jeux", themes: "Thèmes", langs: "Packs de langues", apps: "Apps",
+        dl: "Télécharger", dlBusy: "Téléchargement...", success: "Téléchargement avec succès.",
+        owned: "Inutile de vouloir le télécharger, vous le possédez déjà.",
+        open: "Ouvrir", rm: "Désinstaller", settings: "Paramètres",
+        noInstalled: "Aucun élément installé pour le moment.",
+        themesDetected: "Thèmes détectés côté pont / racine :"
+      },
+      en: {
+        games: "Games", themes: "Themes", langs: "Language packs", apps: "Apps",
+        dl: "Download", dlBusy: "Downloading...", success: "Downloaded successfully.",
+        owned: "No need to download it, you already own it.",
+        open: "Open", rm: "Uninstall", settings: "Settings",
+        noInstalled: "No installed items yet.",
+        themesDetected: "Themes detected via bridge / root:"
+      },
+      es: {
+        games: "Juegos", themes: "Temas", langs: "Idiomas", apps: "Apps",
+        dl: "Descargar", dlBusy: "Descargando...", success: "Descargado con éxito.",
+        owned: "No hace falta descargarlo, ya lo tienes.",
+        open: "Abrir", rm: "Desinstalar", settings: "Ajustes",
+        noInstalled: "No hay elementos instalados.",
+        themesDetected: "Temas detectados:"
+      },
+      ru: {
+        games: "Игры", themes: "Темы", langs: "Языки", apps: "Приложения",
+        dl: "Скачать", dlBusy: "Загрузка...", success: "Успешно загружено.",
+        owned: "Не нужно скачивать, у вас уже есть.",
+        open: "Открыть", rm: "Удалить", settings: "Настройки",
+        noInstalled: "Установленных элементов пока нет.",
+        themesDetected: "Обнаруженные темы:"
+      },
+      ar: {
+        games: "ألعاب", themes: "سمات", langs: "لغات", apps: "تطبيقات",
+        dl: "تحميل", dlBusy: "جارٍ التحميل...", success: "تم التحميل بنجاح.",
+        owned: "لا حاجة لتحميله، أنت تملكه بالفعل.",
+        open: "فتح", rm: "إزالة", settings: "الإعدادات",
+        noInstalled: "لا توجد عناصر مثبتة بعد.",
+        themesDetected: "السمات المكتشفة:"
+      }
+    };
+
+    const BUILTIN_THEMES = {
+      xmb_blue: { label: "XMB Néon Bleu", bg: "#071022", panel: "#10203d", neon: "#00d4ff" },
+      krasni:   { label: "Krasni Rouge",   bg: "#18070a", panel: "#331018", neon: "#ff3b5c" },
+      xp_luna:  { label: "XP Luna",        bg: "#0b2458", panel: "#1b448c", neon: "#7cc4ff" }
+    };
+
+    const SHOWCASE = [
+      { badge: "PT", color: "linear-gradient(135deg,#0070d1,#00d4ff)", name: "Paint XMB", desc: "Dessinez des sprites et fonds légers hors ligne sans alourdir la RAM." },
+      { badge: "WP", color: "linear-gradient(135deg,#2e8b57,#5eead4)", name: "WordPad XMB", desc: "Un éditeur texte rapide pour vos notes, codes Python et pense-bêtes." },
+      { badge: "TH", color: "linear-gradient(135deg,#c81d25,#ff7b00)", name: "Thèmes & XP", desc: "Changez toute l'ambiance avec des modules Python ultra légers à la racine." },
+      { badge: "LG", color: "linear-gradient(135deg,#6d28d9,#a78bfa)", name: "Packs de langues", desc: "Installez uniquement la langue active pour économiser la mémoire vive." },
+      { badge: "GM", color: "linear-gradient(135deg,#d97706,#facc15)", name: "Jeux HTML5", desc: "Lancez vos classiques arcade directement depuis votre catalogue local." }
+    ];
+
+    const TICKER_TIPS = [
+      { tag: "Conseil RAM/CPU", text: "Gardez une seule langue active en mémoire et fermez les onglets inutiles sur Raspberry Pi 3." },
+      { tag: "Le saviez-vous ?", text: "Vous pouvez utiliser un ESP32 pour piloter des capteurs ou une mini station domotique en Wi-Fi." },
+      { tag: "Idée de création", text: "Combinez un petit écran, un Raspberry Pi et un module Python pour fabriquer votre bureau rétro." }
+    ];
+
+    const KEY = "pstation_store_v5";
+    const TAB_KEYS = ["games", "themes", "langs", "apps"];
+    let tab = "games", focusIdx = 0, navZone = "grid", splashDone = false;
+    let catalog = { repo: "barcassonlemarin-design/catalogo", tag: "v1.2.6", games: [], themes: [], languages: [], apps: [] };
+    let bridge = { detected_themes: ["xmb_blue"], installed: [] };
+    const msgs = {};
+
+    /* Audio XMB TOUJOURS ON par défaut */
+    const SFX = (() => {
+      let ctx = null;
+      const ensure = () => {
+        if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)();
+        if (ctx.state === "suspended") ctx.resume().catch(() => {});
+        return ctx;
+      };
+      const tone = (freq, dur, type = "triangle", gainPeak = 0.065, delay = 0) => {
+        const c = ensure();
+        if (!c) return;
+        const now = c.currentTime + delay;
+        const osc = c.createOscillator();
+        const g = c.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+        g.gain.setValueAtTime(0.0001, now);
+        g.gain.exponentialRampToValueAtTime(gainPeak, now + 0.01);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+        osc.connect(g); g.connect(c.destination);
+        osc.start(now); osc.stop(now + dur + 0.02);
+      };
+      return {
+        move: () => tone(520, 0.055, "sine", 0.05),
+        ok: () => { tone(660, 0.07, "triangle", 0.065, 0); tone(990, 0.11, "sine", 0.065, 0.06); },
+        back: () => { tone(440, 0.07, "sine", 0.055, 0); tone(310, 0.09, "sine", 0.05, 0.05); }
+      };
+    })();
+
+    const bgm = document.getElementById("bgm");
+    bgm.volume = 0.25;
+    const startAudio = () => { SFX.move(); bgm.play().catch(() => {}); };
+    document.addEventListener("pointerdown", startAudio, { passive: true });
+    window.addEventListener("keydown", () => { bgm.play().catch(() => {}); }, { passive: true });
+
+    /* Voile XMB + poussières */
+    (() => {
+      const c = document.getElementById("xmb-canvas");
+      const ctx = c.getContext("2d");
+      let w = 0, h = 0, t = 0;
+      const dust = Array.from({ length: 42 }, () => ({
+        x: Math.random(), y: Math.random(), r: 0.9 + Math.random() * 2.1,
+        vx: (Math.random() - 0.5) * 0.00018, vy: -0.00008 - Math.random() * 0.00016,
+        a: 0.14 + Math.random() * 0.34
+      }));
+      const resize = () => {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        w = window.innerWidth; h = window.innerHeight;
+        c.width = w * dpr; c.height = h * dpr;
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      };
+      window.addEventListener("resize", resize); resize();
+      const drawWave = (yBase, amp, freq, speed, alpha, color) => {
+        ctx.beginPath(); ctx.moveTo(0, h);
+        for (let x = 0; x <= w + 24; x += 24) {
+          const y = yBase + Math.sin(x * freq + t * speed) * amp + Math.cos(x * freq * 0.55 - t * speed * 0.7) * (amp * 0.45);
+          ctx.lineTo(x, y);
+        }
+        ctx.lineTo(w, h); ctx.closePath();
+        const grad = ctx.createLinearGradient(0, yBase - amp, 0, h);
+        grad.addColorStop(0, `rgba(${color}, ${alpha})`); grad.addColorStop(1, `rgba(${color}, 0)`);
+        ctx.fillStyle = grad; ctx.fill();
+      };
+      const frame = () => {
+        t += 0.012; ctx.clearRect(0, 0, w, h);
+        drawWave(h * 0.56, 36, 0.0042, 0.9, 0.16, "0, 185, 255");
+        drawWave(h * 0.66, 28, 0.0055, -0.65, 0.12, "90, 145, 255");
+        drawWave(h * 0.76, 22, 0.0034, 0.45, 0.10, "0, 235, 210");
+        for (const p of dust) {
+          p.x = (p.x + p.vx + 1) % 1; p.y = (p.y + p.vy + 1) % 1;
+          const px = p.x * w, py = p.y * h;
+          const g = ctx.createRadialGradient(px, py, 0, px, py, p.r * 2.6);
+          g.addColorStop(0, `rgba(220, 245, 255, ${p.a})`); g.addColorStop(1, "rgba(220, 245, 255, 0)");
+          ctx.fillStyle = g; ctx.beginPath(); ctx.arc(px, py, p.r * 2.6, 0, Math.PI * 2); ctx.fill();
+        }
+        requestAnimationFrame(frame);
+      };
+      frame();
+    })();
+
+    const svgThumb = (title, c1, c2) => "data:image/svg+xml;utf8," + encodeURIComponent(
+      `<svg xmlns='http://www.w3.org/2000/svg' width='400' height='180'><defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='1'><stop offset='0%' stop-color='${c1}'/><stop offset='100%' stop-color='${c2}'/></linearGradient></defs><rect width='400' height='180' fill='url(%23g)'/><text x='20' y='100' fill='white' font-size='26' font-family='sans-serif' font-weight='bold'>${title.replace(/[<&>]/g,"")}</text></svg>`
+    );
+
+    const getOwned = () => new Set(JSON.parse(localStorage.getItem(KEY) || "[]"));
+    const setOwned = (s) => localStorage.setItem(KEY, JSON.stringify([...s]));
+
+    function applyTheme(key) {
+      const th = BUILTIN_THEMES[key] || BUILTIN_THEMES.xmb_blue;
+      document.documentElement.style.setProperty("--bg", th.bg);
+      document.documentElement.style.setProperty("--panel", th.panel);
+      document.documentElement.style.setProperty("--neon", th.neon);
+    }
+
+    function renderThemesSelect() {
+      const detected = new Set(["xmb_blue", ...(bridge.detected_themes || [])]);
+      const sel = document.getElementById("theme-select");
+      const cur = sel.value && detected.has(sel.value) ? sel.value : "xmb_blue";
+      sel.innerHTML = [...detected].filter(k => BUILTIN_THEMES[k]).map(k =>
+        `<option value="${k}" ${k===cur?"selected":""}>${BUILTIN_THEMES[k].label}</option>`
+      ).join("");
+      applyTheme(cur);
+    }
+
+    window.setTab = (t) => { tab = t; focusIdx = 0; navZone = "grid"; SFX.move(); render(); };
+    window.removeItem = (id) => { const s = getOwned(); s.delete(id); setOwned(s); delete msgs[id]; SFX.back(); render(); };
+    window.openItem = (id) => { SFX.ok(); alert("Ouverture locale dans Pi Station : " + id); };
+
+    /* Téléchargement sans aucun message d'erreur réseau */
+    window.downloadItem = (kind, id, file) => {
+      const lang = document.getElementById("lang").value;
+      const t = I18N[lang] || I18N.fr;
+      SFX.ok();
+      msgs[id] = t.dlBusy;
+      render();
+
+      const url = kind === "games"
+        ? `https://github.com/${catalog.repo}/releases/download/${catalog.tag}/${encodeURIComponent(file)}`
+        : `https://raw.githubusercontent.com/${catalog.repo}/main/${encodeURIComponent(file)}`;
+
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = file || "";
+      a.target = "_blank";
+      a.rel = "noopener";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+
+      const s = getOwned();
+      s.add(id);
+      setOwned(s);
+      msgs[id] = t.success;
+      SFX.ok();
+      render();
+    };
+
+    function renderSettings(t, owned) {
+      const allItems = [
+        ...(catalog.games || []),
+        ...(catalog.themes || []),
+        ...(catalog.languages || []),
+        ...(catalog.apps || [])
+      ];
+      const byId = new Map(allItems.map(it => [it.id, it]));
+      const installedIds = [...owned];
+
+      document.getElementById("installed-list").innerHTML = installedIds.length
+        ? installedIds.map(id => {
+            const title = byId.get(id)?.title || id;
+            return `<div class="settings-row"><span>${title}</span><button class="no" onclick="removeItem('${id}')">${t.rm}</button></div>`;
+          }).join("")
+        : `<div class="meta">${t.noInstalled}</div>`;
+
+      const detected = bridge.detected_themes || ["xmb_blue"];
+      document.getElementById("detected-themes").innerHTML =
+        `<div class="meta">${t.themesDetected} ${detected.join(", ")}</div>`;
+    }
+
+    function syncVisualFocus() {
+      const tabEls = [...document.querySelectorAll("#tabs .tab")];
+      tabEls.forEach((el, i) => el.classList.toggle("nav-tab", navZone === "tabs" && TAB_KEYS[i] === tab));
+      const cards = [...document.querySelectorAll("#grid .card")];
+      cards.forEach((el, i) => el.classList.toggle("nav-focus", navZone === "grid" && i === focusIdx));
+      if (navZone === "grid" && cards[focusIdx]) cards[focusIdx].scrollIntoView({ block: "nearest", behavior: "smooth" });
+    }
+
+    function returnBack() {
+      SFX.back();
+      if (navZone === "grid") { navZone = "tabs"; syncVisualFocus(); }
+      else { const idx = TAB_KEYS.indexOf(tab); if (idx > 0) setTab(TAB_KEYS[idx - 1]); }
+    }
+
+    function render() {
+      const lang = document.getElementById("lang").value;
+      const t = I18N[lang] || I18N.fr;
+      const owned = getOwned();
+      document.getElementById("settings-btn").textContent = t.settings;
+
+      document.getElementById("tabs").innerHTML = TAB_KEYS.map((k, idx) =>
+        `<button class="tab ${tab===k?"active":""}" role="tab" onclick="setTab('${k}')">${idx+1}. ${t[k]}</button>`
+      ).join("");
+
+      const map = { games: catalog.games || [], themes: catalog.themes || [], langs: catalog.languages || [], apps: catalog.apps || [] };
+      const items = map[tab] || [];
+      if (focusIdx >= items.length) focusIdx = Math.max(0, items.length - 1);
+
+      document.getElementById("grid").innerHTML = items.map((it, i) => {
+        const has = owned.has(it.id);
+        const m = msgs[it.id];
+        const thumb = it.cover || svgThumb(it.title, "#102852", "#0070d1");
+        const meta = it.genre ? `${it.genre} · ${it.size_mb || 0} Mo` : (it.file || "");
+        return `
+          <div class="card" role="listitem" onmouseenter="navZone='grid';focusIdx=${i};SFX.move();syncVisualFocus()">
+            <img class="thumb" src="${thumb}" alt="${it.title}">
+            <div class="body">
+              <strong>${it.title}</strong>
+              <div class="meta">${meta}</div>
+              ${it.summary ? `<div class="meta">${it.summary}</div>` : ""}
+              ${m ? `<div class="status">${m}</div>` : ""}
+              ${has
+                ? `<div class="status">${t.owned}</div><div><button class="ok" onclick="openItem('${it.id}')">${t.open}</button><button class="no" onclick="removeItem('${it.id}')">${t.rm}</button></div>`
+                : `<button class="dl" onclick="downloadItem('${tab}','${it.id}','${it.file}')">${t.dl}</button>`
+              }
+            </div>
+          </div>`;
+      }).join("");
+
+      renderSettings(t, owned);
+      syncVisualFocus();
+    }
+
+    window.addEventListener("keydown", (e) => {
+      if (!splashDone) { e.preventDefault(); return; }
+      const activeTag = document.activeElement?.tagName;
+      if (activeTag === "SELECT" || activeTag === "INPUT" || activeTag === "TEXTAREA") {
+        if (e.key === "Escape" || e.key === "Enter") { e.preventDefault(); document.activeElement.blur(); SFX.back(); }
+        return;
+      }
+      const cards = [...document.querySelectorAll("#grid .card")];
+      const cols = Math.max(1, Math.floor((document.getElementById("grid")?.clientWidth || 252) / 252));
+      if (e.key === "ArrowRight") {
+        e.preventDefault();
+        if (navZone === "tabs") { tab = TAB_KEYS[(TAB_KEYS.indexOf(tab) + 1) % TAB_KEYS.length]; focusIdx = 0; SFX.move(); render(); }
+        else if (cards.length) { focusIdx = (focusIdx + 1) % cards.length; SFX.move(); syncVisualFocus(); }
+      } else if (e.key === "ArrowLeft") {
+        e.preventDefault();
+        if (navZone === "tabs") { tab = TAB_KEYS[(TAB_KEYS.indexOf(tab) - 1 + TAB_KEYS.length) % TAB_KEYS.length]; focusIdx = 0; SFX.move(); render(); }
+        else if (cards.length) { focusIdx = (focusIdx - 1 + cards.length) % cards.length; SFX.move(); syncVisualFocus(); }
+      } else if (e.key === "ArrowDown") {
+        e.preventDefault();
+        if (navZone === "tabs") { navZone = "grid"; focusIdx = 0; SFX.move(); syncVisualFocus(); }
+        else if (cards.length) { focusIdx = Math.min(cards.length - 1, focusIdx + cols); SFX.move(); syncVisualFocus(); }
+      } else if (e.key === "ArrowUp") {
+        e.preventDefault();
+        if (navZone === "grid" && focusIdx < cols) { navZone = "tabs"; SFX.move(); syncVisualFocus(); }
+        else if (cards.length) { focusIdx = Math.max(0, focusIdx - cols); SFX.move(); syncVisualFocus(); }
+      } else if (e.key === "Enter") {
+        e.preventDefault();
+        if (navZone === "tabs") { navZone = "grid"; focusIdx = 0; SFX.ok(); syncVisualFocus(); }
+        else cards[focusIdx]?.querySelector("button")?.click();
+      } else if (e.key === "Escape" || e.key === "Backspace") {
+        e.preventDefault(); returnBack();
+      } else if (["1", "2", "3", "4"].includes(e.key)) {
+        e.preventDefault(); setTab(TAB_KEYS[Number(e.key) - 1]);
+      }
+    }, { capture: true });
+
+    function renderSplash(elapsed) {
+      const heroIdx = Math.floor(elapsed / 6) % SHOWCASE.length;
+      const hero = SHOWCASE[heroIdx];
+      document.getElementById("hero-box").innerHTML = `
+        <div class="big-logo" style="background:${hero.color}">${hero.badge}</div>
+        <div class="hero-title">${hero.name}</div>
+        <div class="hero-desc">${hero.desc}</div>
+      `;
+      document.getElementById("icon-row").innerHTML = SHOWCASE.map((item, i) => `
+        <div class="icon-pill ${i === heroIdx ? "active" : ""}">
+          <span class="mini-logo" style="background:${item.color}">${item.badge}</span>
+          <span>${item.name}</span>
+        </div>
+      `).join("");
+      const tip = TICKER_TIPS[Math.floor(elapsed / 10) % TICKER_TIPS.length];
+      document.getElementById("bottom-ticker").innerHTML = `<strong>${tip.tag} :</strong> ${tip.text}`;
+    }
+
+    let timerId = null;
+    function finishSplash() {
+      if (splashDone) return;
+      splashDone = true;
+      clearInterval(timerId);
+      document.getElementById("splash")?.remove();
+      navZone = "grid";
+      SFX.ok();
+      syncVisualFocus();
+    }
+
+    async function boot() {
+      for (const p of ["./store.json", "./ze.json"]) {
+        try { const r = await fetch(p, { cache: "no-store" }); if (r.ok) { catalog = await r.json(); break; } } catch {}
+      }
+      try {
+        const rb = await fetch("./bridge.json", { cache: "no-store" });
+        if (rb.ok) {
+          bridge = await rb.json();
+          const s = getOwned();
+          for (const id of (bridge.installed || [])) s.add(id);
+          setOwned(s);
+        }
+      } catch {}
+      renderThemesSelect();
+      render();
+
+      const total = 30;
+      let left = total;
+      const cd = document.getElementById("cd");
+      const bar = document.getElementById("splash-bar");
+      const tick = () => {
+        const elapsed = total - left;
+        cd.textContent = `${left}s`;
+        bar.style.width = `${Math.min(100, (elapsed / total) * 100)}%`;
+        renderSplash(elapsed);
+        if (left <= 0) finishSplash();
+        left -= 1;
+      };
+      tick();
+      timerId = setInterval(tick, 1000);
+    }
+
+    document.getElementById("settings-btn").onclick = () => {
+      SFX.move();
+      document.getElementById("settings-panel").classList.toggle("open");
+    };
+    document.getElementById("theme-select").onchange = (e) => {
+      SFX.ok();
+      applyTheme(e.target.value);
+    };
+    document.getElementById("lang").onchange = () => { SFX.move(); render(); };
+    boot();
+  </script>
+</body>
+</html>
