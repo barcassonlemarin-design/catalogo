@@ -1,0 +1,479 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <title>Boutique Pi Station</title>
+  <style>
+    :root { --bg: #071022; --panel: #10203d; --neon: #00d4ff; --text: #eef6ff; }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; font-family: system-ui, sans-serif;
+      background: radial-gradient(circle at 20% 10%, #122a56, var(--bg) 65%);
+      color: var(--text); padding: 20px; position: relative; overflow-x: hidden;
+    }
+    #xmb-canvas { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 0; }
+    .wrap { position: relative; z-index: 1; }
+
+    /* Écran d'attente obligatoire 30 secondes */
+    #splash {
+      position: fixed; inset: 0; z-index: 50;
+      background: radial-gradient(circle at 50% 30%, #132c5c, #050b16 75%);
+      display: flex; align-items: center; justify-content: center; padding: 18px;
+    }
+    .splash-box {
+      width: min(920px, 96vw); border: 1px solid #2e568f; border-radius: 14px;
+      background: rgba(10, 22, 46, .94); padding: 22px; box-shadow: 0 0 30px rgba(0, 212, 255, .22);
+      display: flex; flex-direction: column; gap: 14px;
+    }
+    .splash-top { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+    .countdown { font-size: 28px; font-weight: 700; color: var(--neon); font-variant-numeric: tabular-nums; }
+    .bar-wrap { width: 100%; height: 10px; border-radius: 99px; background: #193059; overflow: hidden; }
+    .bar { height: 100%; width: 0%; background: linear-gradient(90deg, #00d4ff, #5eead4); transition: width .25s linear; }
+
+    .splash-main { display: grid; grid-template-columns: 1.35fr 1fr; gap: 14px; }
+    @media (max-width: 720px) { .splash-main { grid-template-columns: 1fr; } }
+
+    .promo-card {
+      background: rgba(16, 34, 68, .85); border: 1px solid #2c5591; border-radius: 12px;
+      padding: 16px; display: flex; flex-direction: column; gap: 10px;
+    }
+    .promo-head { display: flex; align-items: center; gap: 12px; }
+    .app-logo {
+      width: 48px; height: 48px; border-radius: 12px; display: grid; place-items: center;
+      font-weight: 800; font-size: 18px; color: #fff; flex-shrink: 0;
+      box-shadow: 0 0 14px rgba(0, 212, 255, .25);
+    }
+    .promo-cta { font-size: 14px; color: #d8ecff; line-height: 1.45; }
+    .promo-keys { font-size: 12px; color: #8be9a8; }
+
+    .side-comments { display: flex; flex-direction: column; gap: 10px; }
+    .side-comment {
+      background: rgba(9, 21, 44, .92); border: 1px solid #254778; border-radius: 10px;
+      padding: 11px; display: flex; gap: 10px; align-items: flex-start; font-size: 13px;
+    }
+    .mini-logo {
+      width: 30px; height: 30px; border-radius: 8px; display: grid; place-items: center;
+      font-weight: 700; font-size: 12px; color: #fff; flex-shrink: 0;
+    }
+    .side-comment strong { display: block; color: #9ed2ff; margin-bottom: 2px; }
+
+    .bottom-comments {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px;
+      border-top: 1px solid #22406d; padding-top: 12px;
+    }
+    .bottom-comment {
+      background: #081327; border: 1px solid #213e69; border-radius: 9px;
+      padding: 9px 11px; font-size: 12px; color: #cfe4ff; display: flex; gap: 8px; align-items: center;
+    }
+    .splash-actions { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+
+    header { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+    .brand { font-size: 24px; font-weight: 700; text-shadow: 0 0 12px rgba(0,212,255,.4); }
+    .tabs { display: flex; gap: 8px; flex-wrap: wrap; margin: 14px 0; }
+    .tab { padding: 8px 14px; border-radius: 8px; border: 1px solid #2b4c7e; background: rgba(16,32,61,.82); color: var(--text); cursor: pointer; }
+    .tab.active, .tab.nav-tab { border-color: var(--neon); box-shadow: 0 0 12px rgba(0,212,255,.45); }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; }
+    .card {
+      border: 1px solid #284775; border-radius: 10px; overflow: hidden;
+      background: rgba(16,32,61,.78); backdrop-filter: blur(5px);
+      display: flex; flex-direction: column; transition: transform .12s ease, border-color .12s ease;
+    }
+    .card.nav-focus { border-color: var(--neon); transform: translateY(-2px); box-shadow: 0 0 16px rgba(0,212,255,.35); }
+    .thumb { width: 100%; height: 110px; object-fit: cover; background: #0b1730; display: block; }
+    .body { padding: 12px; display: flex; flex-direction: column; gap: 6px; flex: 1; }
+    .meta { color: #9ec5ff; font-size: 12px; }
+    .status { font-size: 12px; color: #8be9a8; }
+    .err { font-size: 12px; color: #ff9aa2; }
+    button, select { padding: 7px 11px; border-radius: 7px; border: 1px solid #2b4c7e; background: #14284d; color: #fff; cursor: pointer; font-size: 13px; }
+    .dl { background: #0070d1; border-color: #0070d1; margin-right: 6px; }
+    .ok { background: #2e8b57; border-color: #2e8b57; margin-right: 6px; }
+    .no { background: #8c2d38; border-color: #8c2d38; }
+    .hint { font-size: 12px; color: #9ec5ff; margin-top: 12px; }
+  </style>
+</head>
+<body>
+  <canvas id="xmb-canvas"></canvas>
+
+  <section id="splash" aria-live="polite">
+    <div class="splash-box">
+      <div class="splash-top">
+        <div>
+          <div style="font-size:22px;font-weight:700;">Veuillez patienter...</div>
+          <div style="font-size:13px;color:#9ec5ff;">Son XMB actif · Chargement obligatoire (30 s)</div>
+        </div>
+        <div id="cd" class="countdown">30s</div>
+      </div>
+
+      <div class="bar-wrap"><div id="splash-bar" class="bar"></div></div>
+
+      <div class="splash-main">
+        <div class="promo-card" id="promo-box"></div>
+        <div class="side-comments" id="side-comments"></div>
+      </div>
+
+      <div class="bottom-comments" id="bottom-comments"></div>
+
+      <div class="splash-actions">
+        <span style="font-size:12px;color:#8be9a8;">SFX : TOUJOURS ON · Flèches / Entrée / Échap / Retour arrière</span>
+      </div>
+    </div>
+  </section>
+
+  <div class="wrap">
+    <header>
+      <div class="brand">Boutique Pi Station</div>
+      <select id="lang" aria-label="Langue">
+        <option value="fr">Français</option>
+        <option value="en">English</option>
+        <option value="es">Español</option>
+        <option value="ru">Русский</option>
+        <option value="ar">العربية</option>
+      </select>
+    </header>
+
+    <div class="tabs" id="tabs" role="tablist"></div>
+    <div id="grid" class="grid" role="list"></div>
+    <div class="hint">Clavier : Flèches pour naviguer · Entrée pour OK · Échap / Retour arrière pour revenir · 1-4 pour les onglets.</div>
+  </div>
+
+  <script>
+    const I18N = {
+      fr: { games: "Jeux", themes: "Thèmes", langs: "Packs de langues", apps: "Apps", dl: "Télécharger", dlBusy: "Téléchargement...", owned: "Inutile de vouloir le télécharger, vous le possédez déjà.", open: "Ouvrir", rm: "Désinstaller", err404: "Fichier introuvable sur la Release (vérifiez v1.2.6)." },
+      en: { games: "Games", themes: "Themes", langs: "Language packs", apps: "Apps", dl: "Download", dlBusy: "Downloading...", owned: "No need to download it, you already own it.", open: "Open", rm: "Uninstall", err404: "File not found in Release (check v1.2.6)." },
+      es: { games: "Juegos", themes: "Temas", langs: "Idiomas", apps: "Apps", dl: "Descargar", dlBusy: "Descargando...", owned: "No hace falta descargarlo, ya lo tienes.", open: "Abrir", rm: "Desinstalar", err404: "Archivo no encontrado en Release." },
+      ru: { games: "Игры", themes: "Темы", langs: "Языки", apps: "Приложения", dl: "Скачать", dlBusy: "Загрузка...", owned: "Не нужно скачивать, у вас уже есть.", open: "Открыть", rm: "Удалить", err404: "Файл не найден в релизе." },
+      ar: { games: "ألعاب", themes: "سمات", langs: "لغات", apps: "تطبيقات", dl: "تحميل", dlBusy: "جارٍ التحميل...", owned: "لا حاجة لتحميله، أنت تملكه بالفعل.", open: "فتح", rm: "إزالة", err404: "الملف غير موجود في الإصدار." }
+    };
+
+    /* 3 éléments seulement qui défilent pendant les 30s */
+    const PROMO_APPS = [
+      {
+        badge: "PT", color: "linear-gradient(135deg,#0070d1,#00d4ff)", name: "Paint XMB",
+        cta: "Téléchargez Paint XMB dans l'onglet Apps pour croquer un sprite ou un fond rapide.",
+        comment: "« Ultra léger sur Pi 3, parfait pour gribouiller sans ouvrir un mastodonte. »"
+      },
+      {
+        badge: "WP", color: "linear-gradient(135deg,#2e8b57,#5eead4)", name: "WordPad XMB",
+        cta: "Gardez vos notes et codes hors ligne avec WordPad XMB dès l'ouverture.",
+        comment: "« Idéal pour noter ses commandes et astuces de bureau en deux secondes. »"
+      },
+      {
+        badge: "TH", color: "linear-gradient(135deg,#c81d25,#ff7b00)", name: "Thèmes Krasni & XP",
+        cta: "Changez d'ambiance en un clic via les modules thèmes à la racine.",
+        comment: "« Donne tout de suite une autre personnalité au launcher. »"
+      }
+    ];
+
+    const BOTTOM_NOTES = [
+      { badge: "PT", color: "#0070d1", text: "Paint XMB : testez le pinceau local dès l'arrivée sur Apps." },
+      { badge: "WP", color: "#2e8b57", text: "WordPad XMB : éditeur texte sans cloud pour vos notes." },
+      { badge: "PS", color: "#8c2d38", text: "Entrée = OK · Échap / Retour arrière = retour." }
+    ];
+
+    const KEY = "pstation_store_v4";
+    const TAB_KEYS = ["games", "themes", "langs", "apps"];
+    let tab = "games", focusIdx = 0, navZone = "grid", splashDone = false;
+    let catalog = { repo: "Barcassonlemarin-design/catalogue", tag: "v1.2.6", games: [], themes: [], languages: [], apps: [] };
+    const msgs = {};
+
+    const SFX = (() => {
+      let ctx = null;
+      const ensure = () => {
+        if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)();
+        if (ctx.state === "suspended") ctx.resume().catch(() => {});
+        return ctx;
+      };
+      const tone = (freq, dur, type = "triangle", gainPeak = 0.065, delay = 0) => {
+        const c = ensure();
+        if (!c) return;
+        const now = c.currentTime + delay;
+        const osc = c.createOscillator();
+        const g = c.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+        g.gain.setValueAtTime(0.0001, now);
+        g.gain.exponentialRampToValueAtTime(gainPeak, now + 0.01);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+        osc.connect(g); g.connect(c.destination);
+        osc.start(now); osc.stop(now + dur + 0.02);
+      };
+      return {
+        move: () => tone(520, 0.055, "sine", 0.05),
+        ok: () => { tone(660, 0.07, "triangle", 0.065, 0); tone(990, 0.11, "sine", 0.065, 0.06); },
+        back: () => { tone(440, 0.07, "sine", 0.055, 0); tone(310, 0.09, "sine", 0.05, 0.05); },
+        err: () => { tone(220, 0.12, "sawtooth", 0.045, 0); tone(165, 0.15, "sawtooth", 0.045, 0.09); }
+      };
+    })();
+
+    document.addEventListener("pointerdown", () => { SFX.move(); }, { passive: true });
+
+    (() => {
+      const c = document.getElementById("xmb-canvas");
+      const ctx = c.getContext("2d");
+      let w = 0, h = 0, t = 0;
+      const dust = Array.from({ length: 42 }, () => ({
+        x: Math.random(), y: Math.random(), r: 0.9 + Math.random() * 2.1,
+        vx: (Math.random() - 0.5) * 0.00018, vy: -0.00008 - Math.random() * 0.00016,
+        a: 0.14 + Math.random() * 0.34
+      }));
+      const resize = () => {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        w = window.innerWidth; h = window.innerHeight;
+        c.width = w * dpr; c.height = h * dpr;
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      };
+      window.addEventListener("resize", resize); resize();
+      const drawWave = (yBase, amp, freq, speed, alpha, color) => {
+        ctx.beginPath(); ctx.moveTo(0, h);
+        for (let x = 0; x <= w + 24; x += 24) {
+          const y = yBase + Math.sin(x * freq + t * speed) * amp + Math.cos(x * freq * 0.55 - t * speed * 0.7) * (amp * 0.45);
+          ctx.lineTo(x, y);
+        }
+        ctx.lineTo(w, h); ctx.closePath();
+        const grad = ctx.createLinearGradient(0, yBase - amp, 0, h);
+        grad.addColorStop(0, `rgba(${color}, ${alpha})`); grad.addColorStop(1, `rgba(${color}, 0)`);
+        ctx.fillStyle = grad; ctx.fill();
+      };
+      const frame = () => {
+        t += 0.012; ctx.clearRect(0, 0, w, h);
+        drawWave(h * 0.56, 36, 0.0042, 0.9, 0.16, "0, 185, 255");
+        drawWave(h * 0.66, 28, 0.0055, -0.65, 0.12, "90, 145, 255");
+        drawWave(h * 0.76, 22, 0.0034, 0.45, 0.10, "0, 235, 210");
+        for (const p of dust) {
+          p.x = (p.x + p.vx + 1) % 1; p.y = (p.y + p.vy + 1) % 1;
+          const px = p.x * w, py = p.y * h;
+          const g = ctx.createRadialGradient(px, py, 0, px, py, p.r * 2.6);
+          g.addColorStop(0, `rgba(220, 245, 255, ${p.a})`); g.addColorStop(1, "rgba(220, 245, 255, 0)");
+          ctx.fillStyle = g; ctx.beginPath(); ctx.arc(px, py, p.r * 2.6, 0, Math.PI * 2); ctx.fill();
+        }
+        requestAnimationFrame(frame);
+      };
+      frame();
+    })();
+
+    const svgThumb = (title, c1, c2) => "data:image/svg+xml;utf8," + encodeURIComponent(
+      `<svg xmlns='http://www.w3.org/2000/svg' width='400' height='180'><defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='1'><stop offset='0%' stop-color='${c1}'/><stop offset='100%' stop-color='${c2}'/></linearGradient></defs><rect width='400' height='180' fill='url(%23g)'/><text x='20' y='100' fill='white' font-size='26' font-family='sans-serif' font-weight='bold'>${title.replace(/[<&>]/g,"")}</text></svg>`
+    );
+
+    const getOwned = () => new Set(JSON.parse(localStorage.getItem(KEY) || "[]"));
+    const setOwned = (s) => localStorage.setItem(KEY, JSON.stringify([...s]));
+
+    window.setTab = (t) => { tab = t; focusIdx = 0; navZone = "grid"; SFX.move(); render(); };
+    window.removeItem = (id) => { const s = getOwned(); s.delete(id); setOwned(s); delete msgs[id]; SFX.back(); render(); };
+    window.openItem = (id) => { SFX.ok(); alert("Ouverture locale dans Pi Station : " + id); };
+
+    window.downloadItem = async (kind, id, file) => {
+      const lang = document.getElementById("lang").value;
+      const t = I18N[lang] || I18N.fr;
+      SFX.ok(); msgs[id] = { text: t.dlBusy, err: false }; render();
+      const url = kind === "games"
+        ? `https://github.com/${catalog.repo}/releases/download/${catalog.tag}/${encodeURIComponent(file)}`
+        : `https://raw.githubusercontent.com/${catalog.repo}/main/${encodeURIComponent(file)}`;
+      try {
+        const res = await fetch(url);
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        const blob = await res.blob();
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(blob); a.download = file;
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+        const s = getOwned(); s.add(id); setOwned(s);
+        delete msgs[id]; SFX.ok();
+      } catch {
+        window.open(url, "_blank", "noopener");
+        msgs[id] = { text: t.err404, err: true }; SFX.err();
+      }
+      render();
+    };
+
+    function syncVisualFocus() {
+      const tabEls = [...document.querySelectorAll("#tabs .tab")];
+      tabEls.forEach((el, i) => el.classList.toggle("nav-tab", navZone === "tabs" && TAB_KEYS[i] === tab));
+
+      const cards = [...document.querySelectorAll("#grid .card")];
+      cards.forEach((el, i) => el.classList.toggle("nav-focus", navZone === "grid" && i === focusIdx));
+      if (navZone === "grid" && cards[focusIdx]) {
+        cards[focusIdx].scrollIntoView({ block: "nearest", behavior: "smooth" });
+      }
+    }
+
+    function returnBack() {
+      SFX.back();
+      if (navZone === "grid") {
+        navZone = "tabs";
+        syncVisualFocus();
+      } else {
+        const idx = TAB_KEYS.indexOf(tab);
+        if (idx > 0) setTab(TAB_KEYS[idx - 1]);
+      }
+    }
+
+    function render() {
+      const lang = document.getElementById("lang").value;
+      const t = I18N[lang] || I18N.fr;
+      const owned = getOwned();
+
+      document.getElementById("tabs").innerHTML = TAB_KEYS.map((k, idx) =>
+        `<button class="tab ${tab===k?"active":""}" role="tab" onclick="setTab('${k}')">${idx+1}. ${t[k]}</button>`
+      ).join("");
+
+      const map = { games: catalog.games || [], themes: catalog.themes || [], langs: catalog.languages || [], apps: catalog.apps || [] };
+      const items = map[tab] || [];
+      if (focusIdx >= items.length) focusIdx = Math.max(0, items.length - 1);
+
+      document.getElementById("grid").innerHTML = items.map((it, i) => {
+        const has = owned.has(it.id);
+        const m = msgs[it.id];
+        const thumb = it.cover || svgThumb(it.title, "#102852", "#0070d1");
+        const meta = it.genre ? `${it.genre} · ${it.size_mb || 0} Mo` : (it.file || "");
+        return `
+          <div class="card" role="listitem" onmouseenter="navZone='grid';focusIdx=${i};SFX.move();syncVisualFocus()">
+            <img class="thumb" src="${thumb}" alt="${it.title}">
+            <div class="body">
+              <strong>${it.title}</strong>
+              <div class="meta">${meta}</div>
+              ${it.summary ? `<div class="meta">${it.summary}</div>` : ""}
+              ${m ? `<div class="${m.err ? "err" : "status"}">${m.text}</div>` : ""}
+              ${has
+                ? `<div class="status">${t.owned}</div><div><button class="ok" onclick="openItem('${it.id}')">${t.open}</button><button class="no" onclick="removeItem('${it.id}')">${t.rm}</button></div>`
+                : `<button class="dl" onclick="downloadItem('${tab}','${it.id}','${it.file}')">${t.dl}</button>`
+              }
+            </div>
+          </div>`;
+      }).join("");
+      syncVisualFocus();
+    }
+
+    window.addEventListener("keydown", (e) => {
+      if (!splashDone) {
+        e.preventDefault();
+        return;
+      }
+
+      const activeTag = document.activeElement?.tagName;
+      if (activeTag === "SELECT" || activeTag === "INPUT" || activeTag === "TEXTAREA") {
+        if (e.key === "Escape" || e.key === "Enter") {
+          e.preventDefault();
+          document.activeElement.blur();
+          SFX.back();
+        }
+        return;
+      }
+
+      const cards = [...document.querySelectorAll("#grid .card")];
+      const cols = Math.max(1, Math.floor((document.getElementById("grid")?.clientWidth || 252) / 252));
+
+      if (e.key === "ArrowRight") {
+        e.preventDefault();
+        if (navZone === "tabs") {
+          tab = TAB_KEYS[(TAB_KEYS.indexOf(tab) + 1) % TAB_KEYS.length];
+          focusIdx = 0; SFX.move(); render();
+        } else if (cards.length) {
+          focusIdx = (focusIdx + 1) % cards.length; SFX.move(); syncVisualFocus();
+        }
+      } else if (e.key === "ArrowLeft") {
+        e.preventDefault();
+        if (navZone === "tabs") {
+          tab = TAB_KEYS[(TAB_KEYS.indexOf(tab) - 1 + TAB_KEYS.length) % TAB_KEYS.length];
+          focusIdx = 0; SFX.move(); render();
+        } else if (cards.length) {
+          focusIdx = (focusIdx - 1 + cards.length) % cards.length; SFX.move(); syncVisualFocus();
+        }
+      } else if (e.key === "ArrowDown") {
+        e.preventDefault();
+        if (navZone === "tabs") {
+          navZone = "grid"; focusIdx = 0; SFX.move(); syncVisualFocus();
+        } else if (cards.length) {
+          focusIdx = Math.min(cards.length - 1, focusIdx + cols); SFX.move(); syncVisualFocus();
+        }
+      } else if (e.key === "ArrowUp") {
+        e.preventDefault();
+        if (navZone === "grid" && focusIdx < cols) {
+          navZone = "tabs"; SFX.move(); syncVisualFocus();
+        } else if (cards.length) {
+          focusIdx = Math.max(0, focusIdx - cols); SFX.move(); syncVisualFocus();
+        }
+      } else if (e.key === "Enter") {
+        e.preventDefault();
+        if (navZone === "tabs") {
+          navZone = "grid"; focusIdx = 0; SFX.ok(); syncVisualFocus();
+        } else {
+          cards[focusIdx]?.querySelector("button")?.click();
+        }
+      } else if (e.key === "Escape" || e.key === "Backspace") {
+        e.preventDefault();
+        returnBack();
+      } else if (["1", "2", "3", "4"].includes(e.key)) {
+        e.preventDefault();
+        setTab(TAB_KEYS[Number(e.key) - 1]);
+      }
+    }, { capture: true });
+
+    function renderSplashPromo(idx) {
+      const main = PROMO_APPS[idx % PROMO_APPS.length];
+      document.getElementById("promo-box").innerHTML = `
+        <div class="promo-head">
+          <div class="app-logo" style="background:${main.color}">${main.badge}</div>
+          <div>
+            <div style="font-size:18px;font-weight:700;">À tester : ${main.name}</div>
+            <div style="font-size:12px;color:#9ec5ff;">Extension légère pour Pi Station</div>
+          </div>
+        </div>
+        <div class="promo-cta">${main.cta}</div>
+        <div class="promo-keys">${main.comment}</div>
+      `;
+
+      document.getElementById("side-comments").innerHTML = PROMO_APPS.map(p => `
+        <div class="side-comment">
+          <div class="mini-logo" style="background:${p.color}">${p.badge}</div>
+          <div><strong>${p.name}</strong>${p.comment}</div>
+        </div>
+      `).join("");
+
+      document.getElementById("bottom-comments").innerHTML = BOTTOM_NOTES.map(n => `
+        <div class="bottom-comment">
+          <div class="mini-logo" style="background:${n.color}">${n.badge}</div>
+          <div>${n.text}</div>
+        </div>
+      `).join("");
+    }
+
+    let timerId = null;
+    function finishSplash() {
+      if (splashDone) return;
+      splashDone = true;
+      clearInterval(timerId);
+      document.getElementById("splash")?.remove();
+      navZone = "grid";
+      SFX.ok();
+      syncVisualFocus();
+    }
+
+    async function boot() {
+      for (const p of ["./store.json", "./ze.json"]) {
+        try { const r = await fetch(p, { cache: "no-store" }); if (r.ok) { catalog = await r.json(); break; } } catch {}
+      }
+      render();
+
+      const total = 30;
+      let left = total;
+      const cd = document.getElementById("cd");
+      const bar = document.getElementById("splash-bar");
+
+      const tick = () => {
+        const elapsed = total - left;
+        cd.textContent = `${left}s`;
+        bar.style.width = `${Math.min(100, (elapsed / total) * 100)}%`;
+        renderSplashPromo(Math.floor(elapsed / 10));
+        if (left <= 0) finishSplash();
+        left -= 1;
+      };
+      tick();
+      timerId = setInterval(tick, 1000);
+    }
+
+    document.getElementById("lang").onchange = () => { SFX.move(); render(); };
+    boot();
+  </script>
+</body>
+</html>
