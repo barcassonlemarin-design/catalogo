@@ -1,0 +1,30 @@
+{
+  "store_name": "Pi Station Store",
+  "repo": "barcassonlemarin-design/catalogo",
+  "tag": "v1.2.6",
+  "games": [
+    { "id": "candy-crush", "file": "Candy.Crush.Saga.html", "title": "Candy Crush Saga", "genre": "Puzzle", "size_mb": 48.1, "summary": "Alignez les bonbons." },
+    { "id": "chess-ai", "file": "Chess.AI.html", "title": "Chess AI", "genre": "Réflexion", "size_mb": 13.2, "summary": "Échecs contre IA." },
+    { "id": "crossy-frog", "file": "Crossy.Frog.html", "title": "Crossy Frog", "genre": "Arcade", "size_mb": 8.13, "summary": "Traversée arcade." },
+    { "id": "cuisine-pro", "file": "Cuisine.-.Pro.1.1.2.A.cooking.simulator.html", "title": "Cuisine Pro", "genre": "Simulation", "size_mb": 13.9, "summary": "Cuisine rapide." },
+    { "id": "double-dragon", "file": "Double.dragon.html", "title": "Double Dragon", "genre": "Arcade", "size_mb": 0.001, "summary": "Baston rétro (vérifier taille)." },
+    { "id": "double-dragon-2", "file": "Double.dragon.II.html", "title": "Double Dragon II", "genre": "Arcade", "size_mb": 0.001, "summary": "Baston rétro (vérifier taille)." },
+    { "id": "minecraft-v8", "file": "Minecraft.V8.html", "title": "Minecraft V8", "genre": "Bac à sable", "size_mb": 6.85, "summary": "Construction HTML5." },
+    { "id": "mini-wars-3", "file": "Mini.Wars.3.-_.Jeux.de.Guerre.3.0.html", "title": "Mini Wars 3", "genre": "Stratégie", "size_mb": 38.5, "summary": "Escarmouches." },
+    { "id": "pac-man", "file": "PAC-MAN.html", "title": "PAC-MAN", "genre": "Arcade", "size_mb": 3.28, "summary": "Labyrinthe." },
+    { "id": "pvz-v14", "file": "Plants.vs.Zombies.PVZ.V1.4.html", "title": "Plants vs. Zombies", "genre": "Tower defense", "size_mb": 32.1, "summary": "Défense du jardin." },
+    { "id": "punch-out", "file": "Punch-Out.-.The.Definitive.Project.v1.3.2.html", "title": "Punch-Out", "genre": "Sport", "size_mb": 27.1, "summary": "Boxe arcade." },
+    { "id": "retro-pong", "file": "RETRO.PONG.html", "title": "Retro Pong", "genre": "Arcade", "size_mb": 13.0, "summary": "Pong." },
+    { "id": "retro-rider-3d", "file": "Retro.Rider.3D.html", "title": "Retro Rider 3D", "genre": "Course", "size_mb": 20.1, "summary": "Course 3D." },
+    { "id": "risk-1942", "file": "Risk.-.1942.Redesigned.html", "title": "Risk 1942 Redesigned", "genre": "Stratégie", "size_mb": 74.1, "summary": "Stratégie 1942." },
+    { "id": "risk-ww3", "file": "Risk.-.World.War.III.html", "title": "Risk World War III", "genre": "Stratégie", "size_mb": 13.2, "summary": "Stratégie WWIII." },
+    { "id": "risk-word-war", "file": "risk.word.war.html", "title": "Risk Word War", "genre": "Stratégie", "size_mb": 72.9, "summary": "Stratégie." },
+    { "id": "snake", "file": "Snake.html", "title": "Snake", "genre": "Arcade", "size_mb": 2.66, "summary": "Serpent." },
+    { "id": "solitaire", "file": "Solitaire.mobile.friendly.html", "title": "Solitaire", "genre": "Cartes", "size_mb": 19.0, "summary": "Cartes." },
+    { "id": "mario-scratch", "file": "Super.Mario.Bros.for.Scratch.html", "title": "Super Mario Bros", "genre": "Plateforme", "size_mb": 32.9, "summary": "Plateforme." },
+    { "id": "tortues-ninja", "file": "Tortues.Ninja.html", "title": "Tortues Ninja", "genre": "Arcade", "size_mb": 0.002, "summary": "Arcade (vérifier taille)." }
+  ],
+  "themes": [],
+  "languages": [],
+  "apps": []
+}
