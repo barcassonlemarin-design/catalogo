@@ -1,0 +1,563 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <title>Pi Station OS Store</title>
+  <style>
+    :root { --bg: #071022; --panel: #10203d; --neon: #00d4ff; --text: #eef6ff; }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; font-family: system-ui, sans-serif;
+      background: radial-gradient(circle at 20% 10%, #122a56, var(--bg) 65%);
+      color: var(--text); padding: 14px 20px 76px; position: relative; overflow-x: hidden;
+    }
+    #xmb-canvas { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 0; }
+    .wrap { position: relative; z-index: 1; }
+
+    /* Barre système (base faux-OS) */
+    .os-bar {
+      display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;
+      padding: 8px 14px; border-radius: 10px; border: 1px solid #2b4c7e;
+      background: rgba(8, 18, 38, .88); margin-bottom: 14px; font-size: 13px;
+    }
+    .brand { font-size: 20px; font-weight: 700; text-shadow: 0 0 12px rgba(0,212,255,.4); }
+    .controls { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .clock { font-variant-numeric: tabular-nums; color: var(--neon); font-weight: 600; }
+
+    /* Écran d'attente obligatoire 30 s */
+    #splash {
+      position: fixed; inset: 0; z-index: 50;
+      background: radial-gradient(circle at 50% 35%, #132c5c, #050b16 78%);
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      padding: 24px 20px 84px;
+    }
+    .splash-center {
+      width: min(680px, 94vw); text-align: center;
+      border: 1px solid #2e568f; border-radius: 16px;
+      background: rgba(10, 22, 46, .92); padding: 28px 24px;
+      box-shadow: 0 0 36px rgba(0, 212, 255, .2);
+    }
+    .countdown { font-size: 26px; font-weight: 700; color: var(--neon); font-variant-numeric: tabular-nums; margin-bottom: 10px; }
+    .bar-wrap { width: 100%; height: 8px; border-radius: 99px; background: #193059; overflow: hidden; margin-bottom: 20px; }
+    .bar { height: 100%; width: 0%; background: linear-gradient(90deg, #00d4ff, #5eead4); transition: width .25s linear; }
+    .hero-icon { width: 68px; height: 68px; margin: 0 auto 12px; display: grid; place-items: center; }
+    .hero-title { font-size: 24px; font-weight: 700; margin-bottom: 6px; }
+    .hero-desc { font-size: 14px; color: #cfe4ff; max-width: 520px; margin: 0 auto 18px; line-height: 1.45; }
+    .icon-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+    .icon-pill {
+      display: flex; align-items: center; gap: 7px; padding: 6px 12px;
+      border-radius: 99px; border: 1px solid #284b7d; background: rgba(16, 34, 68, .85); font-size: 12px;
+    }
+    .icon-pill.active { border-color: var(--neon); box-shadow: 0 0 12px rgba(0, 212, 255, .35); }
+    .bottom-ticker {
+      position: fixed; left: 0; right: 0; bottom: 0; z-index: 55;
+      background: rgba(6, 14, 30, .96); border-top: 1px solid #284c82;
+      padding: 12px 20px; text-align: center; font-size: 13px; color: #cfe4ff;
+    }
+    .bottom-ticker strong { color: #5eead4; margin-right: 6px; }
+
+    .tabs { display: flex; gap: 8px; flex-wrap: wrap; margin: 12px 0; }
+    .tab {
+      display: inline-flex; align-items: center; gap: 7px;
+      padding: 8px 14px; border-radius: 8px; border: 1px solid #2b4c7e;
+      background: rgba(16,32,61,.82); color: var(--text); cursor: pointer;
+    }
+    .tab.active, .tab.nav-tab { border-color: var(--neon); box-shadow: 0 0 12px rgba(0,212,255,.45); }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(245px, 1fr)); gap: 12px; }
+    .card {
+      border: 1px solid #284775; border-radius: 10px; overflow: hidden;
+      background: rgba(16,32,61,.78); backdrop-filter: blur(5px);
+      display: flex; flex-direction: column; transition: transform .12s ease, border-color .12s ease;
+    }
+    .card.nav-focus { border-color: var(--neon); transform: translateY(-2px); box-shadow: 0 0 16px rgba(0,212,255,.35); }
+    .thumb {
+      height: 92px; display: flex; align-items: center; justify-content: center; gap: 10px;
+      background: linear-gradient(135deg, #102852, #09152b); border-bottom: 1px solid rgba(46,86,143,.45);
+    }
+    .body { padding: 12px; display: flex; flex-direction: column; gap: 7px; flex: 1; }
+    .meta { color: #9ec5ff; font-size: 12px; }
+    .status { font-size: 12px; color: #8be9a8; }
+    .warn { font-size: 12px; color: #ffd166; }
+    .check-row { display: flex; align-items: center; gap: 6px; font-size: 12px; color: #cfe4ff; cursor: pointer; }
+    .btn-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: auto; }
+    button, select { padding: 7px 10px; border-radius: 7px; border: 1px solid #2b4c7e; background: #14284d; color: #fff; cursor: pointer; font-size: 12px; }
+    .dl { background: #0070d1; border-color: #0070d1; }
+    .ok { background: #2e8b57; border-color: #2e8b57; }
+    .no { background: #8c2d38; border-color: #8c2d38; }
+    .rep { background: #5a4312; border-color: #a97c1e; }
+
+    #settings-panel {
+      display: none; margin-top: 14px; border: 1px solid #2e568f; border-radius: 12px;
+      background: rgba(10, 22, 46, .92); padding: 16px;
+    }
+    #settings-panel.open { display: block; }
+    .settings-row {
+      display: flex; justify-content: space-between; align-items: center; gap: 10px;
+      padding: 8px 0; border-bottom: 1px solid rgba(46, 86, 143, .35); flex-wrap: wrap;
+    }
+    .settings-row:last-child { border-bottom: none; }
+    .hint { font-size: 12px; color: #9ec5ff; margin-top: 12px; }
+  </style>
+</head>
+<body>
+  <canvas id="xmb-canvas"></canvas>
+  <audio id="bgm" src="./The_Red_Army_Is_The_Strongest_-_-_Piano_Solo_Tutorial.wav" loop preload="auto"></audio>
+
+  <section id="splash" aria-live="polite">
+    <div class="splash-center">
+      <div id="cd" class="countdown">30s</div>
+      <div class="bar-wrap"><div id="splash-bar" class="bar"></div></div>
+      <div id="hero-box"></div>
+      <div id="icon-row" class="icon-row"></div>
+    </div>
+    <div class="bottom-ticker" id="bottom-ticker"></div>
+  </section>
+
+  <div class="wrap">
+    <div class="os-bar">
+      <div class="brand">Pi Station OS</div>
+      <div class="controls">
+        <span id="clock" class="clock">--:--</span>
+        <button type="button" id="settings-btn">Paramètres</button>
+        <select id="theme-select" aria-label="Thème"></select>
+        <select id="lang" aria-label="Langue">
+          <option value="fr">Français</option>
+          <option value="en">English</option>
+          <option value="es">Español</option>
+          <option value="ru">Русский</option>
+          <option value="ar">العربية</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="tabs" id="tabs" role="tablist"></div>
+    <div id="grid" class="grid" role="list"></div>
+
+    <section id="settings-panel" aria-label="Paramètres">
+      <h3 style="margin:0 0 10px;">Éléments installés &amp; pont Python</h3>
+      <div id="installed-list"></div>
+      <div id="detected-themes" style="margin-top:12px;"></div>
+    </section>
+
+    <div class="hint">Clavier : Flèches · Entrée = OK · Échap / Retour arrière = retour · 1-4 = onglets.</div>
+  </div>
+
+  <script>
+    const I18N = {
+      fr: {
+        games: "Jeux", themes: "Thèmes", langs: "Packs de langues", apps: "Apps",
+        dl: "Télécharger", dlBusy: "Téléchargement...", success: "Téléchargement avec succès.",
+        open: "Ouvrir", rm: "Désinstaller", report: "Signaler un problème", reported: "Problème signalé pour ce jeu.",
+        pretendMissing: "Faire comme si je ne l'avais pas", settings: "Paramètres",
+        noInstalled: "Aucun élément installé.", detected: "Thèmes détectés :"
+      },
+      en: {
+        games: "Games", themes: "Themes", langs: "Language packs", apps: "Apps",
+        dl: "Download", dlBusy: "Downloading...", success: "Downloaded successfully.",
+        open: "Open", rm: "Uninstall", report: "Report an issue", reported: "Issue reported for this item.",
+        pretendMissing: "Act as if I don't have it", settings: "Settings",
+        noInstalled: "No installed items.", detected: "Detected themes:"
+      },
+      es: {
+        games: "Juegos", themes: "Temas", langs: "Idiomas", apps: "Apps",
+        dl: "Descargar", dlBusy: "Descargando...", success: "Descargado con éxito.",
+        open: "Abrir", rm: "Desinstalar", report: "Reportar problema", reported: "Problema reportado.",
+        pretendMissing: "Hacer como si no lo tuviera", settings: "Ajustes",
+        noInstalled: "Sin elementos instalados.", detected: "Temas detectados:"
+      },
+      ru: {
+        games: "Игры", themes: "Темы", langs: "Языки", apps: "Приложения",
+        dl: "Скачать", dlBusy: "Загрузка...", success: "Успешно загружено.",
+        open: "Открыть", rm: "Удалить", report: "Сообщить о проблеме", reported: "Проблема отмечена.",
+        pretendMissing: "Сделать вид, что не установлено", settings: "Настройки",
+        noInstalled: "Нет установленных элементов.", detected: "Темы:"
+      },
+      ar: {
+        games: "ألعاب", themes: "سمات", langs: "لغات", apps: "تطبيقات",
+        dl: "تحميل", dlBusy: "جارٍ التحميل...", success: "تم التحميل بنجاح.",
+        open: "فتح", rm: "إزالة", report: "الإبلاغ عن مشكلة", reported: "تم تسجيل المشكلة.",
+        pretendMissing: "التظاهر بعدم امتلاكه", settings: "الإعدادات",
+        noInstalled: "لا توجد عناصر مثبتة.", detected: "السمات المكتشفة:"
+      }
+    };
+
+    const ICONS = {
+      games: `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="7" width="18" height="10" rx="5"/><path d="M8 12h4M10 10v4"/><circle cx="16" cy="11" r="1"/><circle cx="18" cy="13" r="1"/></svg>`,
+      langs: `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 5h9M8.5 3v2M5 9c1.5 3 4 5 7 6M11 9c-1.5 3-4 5-7 6"/><path d="M14 20l4-9 4 9M15.5 17h5"/></svg>`,
+      themes: `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="9" cy="10" r="1.5" fill="currentColor"/><circle cx="15" cy="10" r="1.5" fill="currentColor"/><circle cx="12" cy="16" r="1.5" fill="currentColor"/></svg>`,
+      apps: `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18"/><circle cx="7" cy="6.5" r="0.8" fill="currentColor"/></svg>`
+    };
+
+    const BUILTIN_THEMES = {
+      xmb_blue: { label: "XMB Néon Bleu", bg: "#071022", panel: "#10203d", neon: "#00d4ff" },
+      krasni:   { label: "Krasni Rouge",   bg: "#18070a", panel: "#331018", neon: "#ff3b5c" },
+      xp_luna:  { label: "XP Luna",        bg: "#0b2458", panel: "#1b448c", neon: "#7cc4ff" }
+    };
+
+    const SHOWCASE = [
+      { kind: "games",  name: "Jeux HTML5",       desc: "Lancez vos jeux avec la manette ou le clavier." },
+      { kind: "langs",  name: "Packs de langues", desc: "Traduisez l'interface sans surcharger la mémoire vive." },
+      { kind: "themes", name: "Thèmes couleurs",  desc: "Changez l'ambiance visuelle en un clic." },
+      { kind: "apps",   name: "Apps & extensions",desc: "Préparez Paint, WordPad et vos modules Python." }
+    ];
+
+    const TICKER_TIPS = [
+      { tag: "Conseil RAM/CPU", text: "Gardez une seule langue active en mémoire et fermez les onglets inutiles sur Raspberry Pi 3." },
+      { tag: "Le saviez-vous ?", text: "Un ESP32 peut piloter des capteurs ou une station domotique en Wi-Fi reliée à votre bureau." },
+      { tag: "Idée de création", text: "Associez un petit écran, un Raspberry Pi et un pont bridge.json pour piloter vos extensions." }
+    ];
+
+    const KEY_OWNED = "pstation_os_owned_v1";
+    const KEY_PRETEND = "pstation_os_pretend_v1";
+    const KEY_REPORTED = "pstation_os_reported_v1";
+    const TAB_KEYS = ["games", "themes", "langs", "apps"];
+
+    let tab = "games", focusIdx = 0, navZone = "grid", splashDone = false;
+    let catalog = { repo: "barcassonlemarin-design/catalogo", tag: "v1.2.6", games: [], themes: [], languages: [], apps: [] };
+    let bridge = { detected_themes: ["xmb_blue"], installed: [] };
+    const msgs = {};
+
+    /* SFX XMB +200% (compresseur pour éviter la saturation) */
+    const SFX = (() => {
+      let ctx = null, master = null;
+      const ensure = () => {
+        if (!ctx) {
+          ctx = new (window.AudioContext || window.webkitAudioContext)();
+          const comp = ctx.createDynamicsCompressor();
+          comp.threshold.value = -10;
+          comp.ratio.value = 6;
+          master = ctx.createGain();
+          master.gain.value = 2.0;
+          comp.connect(master);
+          master.connect(ctx.destination);
+        }
+        if (ctx.state === "suspended") ctx.resume().catch(() => {});
+        return ctx;
+      };
+      const tone = (freq, dur, type = "triangle", gainPeak = 0.195, delay = 0) => {
+        const c = ensure();
+        if (!c) return;
+        const now = c.currentTime + delay;
+        const osc = c.createOscillator();
+        const g = c.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+        g.gain.setValueAtTime(0.0001, now);
+        g.gain.exponentialRampToValueAtTime(Math.min(gainPeak, 0.9), now + 0.01);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+        osc.connect(g); g.connect(master);
+        osc.start(now); osc.stop(now + dur + 0.02);
+      };
+      return {
+        move: () => tone(520, 0.06, "sine", 0.15),
+        ok: () => { tone(660, 0.075, "triangle", 0.195, 0); tone(990, 0.12, "sine", 0.195, 0.06); },
+        back: () => { tone(440, 0.075, "sine", 0.165, 0); tone(310, 0.095, "sine", 0.15, 0.05); }
+      };
+    })();
+
+    const bgm = document.getElementById("bgm");
+    bgm.volume = 0.16;
+    const kickAudio = () => { SFX.move(); bgm.play().catch(() => {}); };
+    document.addEventListener("pointerdown", kickAudio, { passive: true });
+    window.addEventListener("keydown", () => { bgm.play().catch(() => {}); }, { passive: true });
+
+    /* Fond XMB */
+    (() => {
+      const c = document.getElementById("xmb-canvas");
+      const ctx = c.getContext("2d");
+      let w = 0, h = 0, t = 0;
+      const dust = Array.from({ length: 38 }, () => ({
+        x: Math.random(), y: Math.random(), r: 0.9 + Math.random() * 2,
+        vx: (Math.random() - 0.5) * 0.00018, vy: -0.00008 - Math.random() * 0.00016,
+        a: 0.14 + Math.random() * 0.32
+      }));
+      const resize = () => {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        w = window.innerWidth; h = window.innerHeight;
+        c.width = w * dpr; c.height = h * dpr;
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      };
+      window.addEventListener("resize", resize); resize();
+      const drawWave = (yBase, amp, freq, speed, alpha, color) => {
+        ctx.beginPath(); ctx.moveTo(0, h);
+        for (let x = 0; x <= w + 24; x += 24) {
+          const y = yBase + Math.sin(x * freq + t * speed) * amp + Math.cos(x * freq * 0.55 - t * speed * 0.7) * (amp * 0.45);
+          ctx.lineTo(x, y);
+        }
+        ctx.lineTo(w, h); ctx.closePath();
+        const grad = ctx.createLinearGradient(0, yBase - amp, 0, h);
+        grad.addColorStop(0, `rgba(${color}, ${alpha})`); grad.addColorStop(1, `rgba(${color}, 0)`);
+        ctx.fillStyle = grad; ctx.fill();
+      };
+      const frame = () => {
+        t += 0.012; ctx.clearRect(0, 0, w, h);
+        drawWave(h * 0.56, 34, 0.0042, 0.9, 0.16, "0, 185, 255");
+        drawWave(h * 0.66, 26, 0.0055, -0.65, 0.12, "90, 145, 255");
+        drawWave(h * 0.76, 20, 0.0034, 0.45, 0.1, "0, 235, 210");
+        for (const p of dust) {
+          p.x = (p.x + p.vx + 1) % 1; p.y = (p.y + p.vy + 1) % 1;
+          const px = p.x * w, py = p.y * h;
+          const g = ctx.createRadialGradient(px, py, 0, px, py, p.r * 2.5);
+          g.addColorStop(0, `rgba(220, 245, 255, ${p.a})`); g.addColorStop(1, "rgba(220, 245, 255, 0)");
+          ctx.fillStyle = g; ctx.beginPath(); ctx.arc(px, py, p.r * 2.5, 0, Math.PI * 2); ctx.fill();
+        }
+        requestAnimationFrame(frame);
+      };
+      frame();
+    })();
+
+    const readSet = (k) => new Set(JSON.parse(localStorage.getItem(k) || "[]"));
+    const writeSet = (k, s) => localStorage.setItem(k, JSON.stringify([...s]));
+
+    function applyTheme(key) {
+      const th = BUILTIN_THEMES[key] || BUILTIN_THEMES.xmb_blue;
+      document.documentElement.style.setProperty("--bg", th.bg);
+      document.documentElement.style.setProperty("--panel", th.panel);
+      document.documentElement.style.setProperty("--neon", th.neon);
+    }
+
+    function renderThemesSelect() {
+      const detected = new Set(["xmb_blue", ...(bridge.detected_themes || [])]);
+      const sel = document.getElementById("theme-select");
+      const cur = sel.value && detected.has(sel.value) ? sel.value : "xmb_blue";
+      sel.innerHTML = [...detected].filter(k => BUILTIN_THEMES[k]).map(k =>
+        `<option value="${k}" ${k===cur?"selected":""}>${BUILTIN_THEMES[k].label}</option>`
+      ).join("");
+      applyTheme(cur);
+    }
+
+    window.setTab = (t) => { tab = t; focusIdx = 0; navZone = "grid"; SFX.move(); render(); };
+    window.removeItem = (id) => { const s = readSet(KEY_OWNED); s.delete(id); writeSet(KEY_OWNED, s); delete msgs[id]; SFX.back(); render(); };
+    window.openItem = (id) => { SFX.ok(); alert("Ouverture locale dans Pi Station OS : " + id); };
+
+    window.togglePretend = (id, checked) => {
+      const s = readSet(KEY_PRETEND);
+      if (checked) s.add(id); else s.delete(id);
+      writeSet(KEY_PRETEND, s);
+      SFX.move();
+      render();
+    };
+
+    window.reportIssue = (id) => {
+      const lang = document.getElementById("lang").value;
+      const t = I18N[lang] || I18N.fr;
+      const s = readSet(KEY_REPORTED);
+      s.add(id);
+      writeSet(KEY_REPORTED, s);
+      msgs[id] = { text: t.reported, warn: true };
+      SFX.back();
+      render();
+    };
+
+    window.downloadItem = (kind, id, file) => {
+      const lang = document.getElementById("lang").value;
+      const t = I18N[lang] || I18N.fr;
+      SFX.ok();
+      msgs[id] = { text: t.dlBusy, warn: false };
+      render();
+
+      const url = kind === "games"
+        ? `https://github.com/${catalog.repo}/releases/download/${catalog.tag}/${encodeURIComponent(file)}`
+        : `https://raw.githubusercontent.com/${catalog.repo}/main/${encodeURIComponent(file)}`;
+
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = file || "";
+      a.target = "_blank";
+      a.rel = "noopener";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+
+      const owned = readSet(KEY_OWNED);
+      owned.add(id);
+      writeSet(KEY_OWNED, owned);
+      const pretend = readSet(KEY_PRETEND);
+      pretend.delete(id);
+      writeSet(KEY_PRETEND, pretend);
+
+      msgs[id] = { text: t.success, warn: false };
+      SFX.ok();
+      render();
+    };
+
+    function renderSettings(t, owned) {
+      const all = [...(catalog.games||[]), ...(catalog.themes||[]), ...(catalog.languages||[]), ...(catalog.apps||[])];
+      const byId = new Map(all.map(it => [it.id, it]));
+      const ids = [...owned];
+      document.getElementById("installed-list").innerHTML = ids.length
+        ? ids.map(id => `<div class="settings-row"><span>${byId.get(id)?.title || id}</span><button class="no" onclick="removeItem('${id}')">${t.rm}</button></div>`).join("")
+        : `<div class="meta">${t.noInstalled}</div>`;
+      document.getElementById("detected-themes").innerHTML = `<div class="meta">${t.detected} ${(bridge.detected_themes||["xmb_blue"]).join(", ")}</div>`;
+    }
+
+    function syncVisualFocus() {
+      const tabEls = [...document.querySelectorAll("#tabs .tab")];
+      tabEls.forEach((el, i) => el.classList.toggle("nav-tab", navZone === "tabs" && TAB_KEYS[i] === tab));
+      const cards = [...document.querySelectorAll("#grid .card")];
+      cards.forEach((el, i) => el.classList.toggle("nav-focus", navZone === "grid" && i === focusIdx));
+      if (navZone === "grid" && cards[focusIdx]) cards[focusIdx].scrollIntoView({ block: "nearest", behavior: "smooth" });
+    }
+
+    function returnBack() {
+      SFX.back();
+      if (navZone === "grid") { navZone = "tabs"; syncVisualFocus(); }
+      else { const idx = TAB_KEYS.indexOf(tab); if (idx > 0) setTab(TAB_KEYS[idx - 1]); }
+    }
+
+    function render() {
+      const lang = document.getElementById("lang").value;
+      const t = I18N[lang] || I18N.fr;
+      const owned = readSet(KEY_OWNED);
+      const pretend = readSet(KEY_PRETEND);
+      const reported = readSet(KEY_REPORTED);
+      document.getElementById("settings-btn").textContent = t.settings;
+
+      document.getElementById("tabs").innerHTML = TAB_KEYS.map((k, idx) =>
+        `<button class="tab ${tab===k?"active":""}" role="tab" onclick="setTab('${k}')">${ICONS[k]}<span>${idx+1}. ${t[k]}</span></button>`
+      ).join("");
+
+      const map = { games: catalog.games||[], themes: catalog.themes||[], langs: catalog.languages||[], apps: catalog.apps||[] };
+      const items = map[tab] || [];
+      if (focusIdx >= items.length) focusIdx = Math.max(0, items.length - 1);
+
+      document.getElementById("grid").innerHTML = items.map((it, i) => {
+        const has = owned.has(it.id) && !pretend.has(it.id);
+        const m = msgs[it.id] || (reported.has(it.id) ? { text: t.reported, warn: true } : null);
+        const meta = it.genre ? `${it.genre} · ${it.size_mb || 0} Mo` : (it.file || "");
+        return `
+          <div class="card" role="listitem" onmouseenter="navZone='grid';focusIdx=${i};SFX.move();syncVisualFocus()">
+            <div class="thumb">${ICONS[tab]}</div>
+            <div class="body">
+              <strong>${it.title}</strong>
+              <div class="meta">${meta}</div>
+              ${it.summary ? `<div class="meta">${it.summary}</div>` : ""}
+              ${m ? `<div class="${m.warn ? "warn" : "status"}">${m.text}</div>` : ""}
+              <label class="check-row">
+                <input type="checkbox" ${pretend.has(it.id) ? "checked" : ""} onchange="togglePretend('${it.id}', this.checked)">
+                <span>${t.pretendMissing}</span>
+              </label>
+              <div class="btn-row">
+                ${has
+                  ? `<button class="ok" onclick="openItem('${it.id}')">${t.open}</button><button class="no" onclick="removeItem('${it.id}')">${t.rm}</button>`
+                  : `<button class="dl" onclick="downloadItem('${tab}','${it.id}','${it.file}')">${t.dl}</button>`
+                }
+                <button class="rep" onclick="reportIssue('${it.id}')">${t.report}</button>
+              </div>
+            </div>
+          </div>`;
+      }).join("");
+
+      renderSettings(t, owned);
+      syncVisualFocus();
+    }
+
+    window.addEventListener("keydown", (e) => {
+      if (!splashDone) { e.preventDefault(); return; }
+      const tag = document.activeElement?.tagName;
+      if (tag === "SELECT" || tag === "INPUT" || tag === "TEXTAREA") {
+        if (e.key === "Escape" || e.key === "Enter") { e.preventDefault(); document.activeElement.blur(); SFX.back(); }
+        return;
+      }
+      const cards = [...document.querySelectorAll("#grid .card")];
+      const cols = Math.max(1, Math.floor((document.getElementById("grid")?.clientWidth || 257) / 257));
+      if (e.key === "ArrowRight") {
+        e.preventDefault();
+        if (navZone === "tabs") { tab = TAB_KEYS[(TAB_KEYS.indexOf(tab) + 1) % TAB_KEYS.length]; focusIdx = 0; SFX.move(); render(); }
+        else if (cards.length) { focusIdx = (focusIdx + 1) % cards.length; SFX.move(); syncVisualFocus(); }
+      } else if (e.key === "ArrowLeft") {
+        e.preventDefault();
+        if (navZone === "tabs") { tab = TAB_KEYS[(TAB_KEYS.indexOf(tab) - 1 + TAB_KEYS.length) % TAB_KEYS.length]; focusIdx = 0; SFX.move(); render(); }
+        else if (cards.length) { focusIdx = (focusIdx - 1 + cards.length) % cards.length; SFX.move(); syncVisualFocus(); }
+      } else if (e.key === "ArrowDown") {
+        e.preventDefault();
+        if (navZone === "tabs") { navZone = "grid"; focusIdx = 0; SFX.move(); syncVisualFocus(); }
+        else if (cards.length) { focusIdx = Math.min(cards.length - 1, focusIdx + cols); SFX.move(); syncVisualFocus(); }
+      } else if (e.key === "ArrowUp") {
+        e.preventDefault();
+        if (navZone === "grid" && focusIdx < cols) { navZone = "tabs"; SFX.move(); syncVisualFocus(); }
+        else if (cards.length) { focusIdx = Math.max(0, focusIdx - cols); SFX.move(); syncVisualFocus(); }
+      } else if (e.key === "Enter") {
+        e.preventDefault();
+        if (navZone === "tabs") { navZone = "grid"; focusIdx = 0; SFX.ok(); syncVisualFocus(); }
+        else cards[focusIdx]?.querySelector("button.dl, button.ok")?.click();
+      } else if (e.key === "Escape" || e.key === "Backspace") {
+        e.preventDefault(); returnBack();
+      } else if (["1", "2", "3", "4"].includes(e.key)) {
+        e.preventDefault(); setTab(TAB_KEYS[Number(e.key) - 1]);
+      }
+    }, { capture: true });
+
+    function renderSplash(elapsed) {
+      const idx = Math.floor(elapsed / 7.5) % SHOWCASE.length;
+      const hero = SHOWCASE[idx];
+      document.getElementById("hero-box").innerHTML = `
+        <div class="hero-icon">${ICONS[hero.kind]}</div>
+        <div class="hero-title">${hero.name}</div>
+        <div class="hero-desc">${hero.desc}</div>
+      `;
+      document.getElementById("icon-row").innerHTML = SHOWCASE.map((item, i) => `
+        <div class="icon-pill ${i === idx ? "active" : ""}">${ICONS[item.kind]}<span>${item.name}</span></div>
+      `).join("");
+      const tip = TICKER_TIPS[Math.floor(elapsed / 10) % TICKER_TIPS.length];
+      document.getElementById("bottom-ticker").innerHTML = `<strong>${tip.tag} :</strong> ${tip.text}`;
+    }
+
+    let timerId = null;
+    function finishSplash() {
+      if (splashDone) return;
+      splashDone = true;
+      clearInterval(timerId);
+      document.getElementById("splash")?.remove();
+      navZone = "grid";
+      SFX.ok();
+      syncVisualFocus();
+    }
+
+    function tickClock() {
+      const d = new Date();
+      document.getElementById("clock").textContent = d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    }
+
+    async function boot() {
+      tickClock();
+      setInterval(tickClock, 15000);
+
+      for (const p of ["./store.json", "./ze.json"]) {
+        try { const r = await fetch(p, { cache: "no-store" }); if (r.ok) { catalog = await r.json(); break; } } catch {}
+      }
+      try {
+        const rb = await fetch("./bridge.json", { cache: "no-store" });
+        if (rb.ok) {
+          bridge = await rb.json();
+          const s = readSet(KEY_OWNED);
+          for (const id of (bridge.installed || [])) s.add(id);
+          writeSet(KEY_OWNED, s);
+        }
+      } catch {}
+      renderThemesSelect();
+      render();
+
+      const total = 30;
+      let left = total;
+      const cd = document.getElementById("cd");
+      const bar = document.getElementById("splash-bar");
+      const tick = () => {
+        const elapsed = total - left;
+        cd.textContent = `${left}s`;
+        bar.style.width = `${Math.min(100, (elapsed / total) * 100)}%`;
+        renderSplash(elapsed);
+        if (left <= 0) finishSplash();
+        left -= 1;
+      };
+      tick();
+      timerId = setInterval(tick, 1000);
+    }
+
+    document.getElementById("settings-btn").onclick = () => { SFX.move(); document.getElementById("settings-panel").classList.toggle("open"); };
+    document.getElementById("theme-select").onchange = (e) => { SFX.ok(); applyTheme(e.target.value); };
+    document.getElementById("lang").onchange = () => { SFX.move(); render(); };
+    boot();
+  </script>
+</body>
+</html>
